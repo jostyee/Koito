@@ -27,6 +27,18 @@ func (s *Sqlite) GetTrack(ctx context.Context, opts db.GetTrackOpts) (*models.Tr
 			return nil, fmt.Errorf("GetTrack: by MbzID: %w", err)
 		}
 		opts.ID = id
+	} else if opts.MusicBrainzID != uuid.Nil {
+		// tracks.musicbrainz_id is UNIQUE, so a lookup without a release is still unambiguous
+		var id int32
+		err := s.db.QueryRowContext(ctx,
+			`SELECT id FROM tracks WHERE musicbrainz_id = ? LIMIT 1`, opts.MusicBrainzID.String()).Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("GetTrack: by MbzID: %w", db.ErrNotFound)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("GetTrack: by MbzID: %w", err)
+		}
+		opts.ID = id
 	} else if len(opts.ArtistIDs) > 0 && opts.ReleaseID != 0 {
 		id, err := s.trackByTrackInfo(ctx, opts.Title, opts.ReleaseID, opts.ArtistIDs)
 		if errors.Is(err, sql.ErrNoRows) {

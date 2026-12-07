@@ -15,7 +15,7 @@ interface Props {
 }
 
 export default function SettingsModal({ open, setOpen }: Props) {
-  const { user, updateAvailable } = useAppContext();
+  const { user, updateAvailable, oidcError } = useAppContext();
 
   const triggerClasses =
     "px-1 sm:px-4 py-2 w-full hover-bg-secondary " +
@@ -27,7 +27,7 @@ export default function SettingsModal({ open, setOpen }: Props) {
   return (
     <Modal h={700} isOpen={open} onClose={() => setOpen(false)} maxW={1000}>
       <Tabs
-        defaultValue="Appearance"
+        defaultValue={oidcError && !user ? "Account" : "Appearance"}
         orientation="vertical"
         className="flex flex-col sm:flex-row h-full"
       >

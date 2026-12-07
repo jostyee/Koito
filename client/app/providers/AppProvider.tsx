@@ -12,6 +12,11 @@ interface AppContextType {
   configurableHomeActivity: boolean;
   homeItems: number;
   defaultTheme: string;
+  oidcEnabled: boolean;
+  oidcProviderName: string;
+  oidcDisablePasswordLogin: boolean;
+  oidcError: string;
+  clearOidcError: () => void;
   currentVersion: string;
   updateAvailable: boolean;
   firstActivity: Date | undefined;
@@ -35,6 +40,12 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [defaultTheme, setDefaultTheme] = useState<string | undefined>(
     undefined,
   );
+  const [oidcEnabled, setOidcEnabled] = useState<boolean>(false);
+  const [oidcProviderName, setOidcProviderName] = useState<string>("SSO");
+  const [oidcDisablePasswordLogin, setOidcDisablePasswordLogin] =
+    useState<boolean>(false);
+  const [oidcError, setOidcError] = useState<string>("");
+  const clearOidcError = () => setOidcError("");
   const [configurableHomeActivity, setConfigurableHomeActivity] =
     useState<boolean>(false);
   const [homeItems, setHomeItems] = useState<number>(0);
@@ -62,6 +73,19 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     setConfigurableHomeActivity(true);
     setHomeItems(12);
 
+    const params = new URLSearchParams(window.location.search);
+    const errParam = params.get("oidc_error");
+    if (errParam) {
+      setOidcError(errParam);
+      params.delete("oidc_error");
+      const nextSearch = params.toString();
+      const nextUrl =
+        window.location.pathname +
+        (nextSearch ? `?${nextSearch}` : "") +
+        window.location.hash;
+      window.history.replaceState({}, "", nextUrl);
+    }
+
     getCfg().then((cfg) => {
       console.log(cfg);
       if (cfg.default_theme !== "") {
@@ -69,6 +93,11 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       } else {
         setDefaultTheme("yuu");
       }
+      setOidcEnabled(Boolean(cfg.oidc_enabled));
+      if (cfg.oidc_provider_name) {
+        setOidcProviderName(cfg.oidc_provider_name);
+      }
+      setOidcDisablePasswordLogin(Boolean(cfg.oidc_disable_password_login));
     });
 
     fetch("/apis/web/v1/first-activity")
@@ -91,6 +120,11 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     configurableHomeActivity,
     homeItems,
     defaultTheme,
+    oidcEnabled,
+    oidcProviderName,
+    oidcDisablePasswordLogin,
+    oidcError,
+    clearOidcError,
     currentVersion,
     updateAvailable,
     firstActivity,

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/gabehf/koito/engine/middleware"
+	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
@@ -18,6 +19,12 @@ func LoginHandler(store db.UserStore) http.HandlerFunc {
 		l := logger.FromContext(ctx)
 
 		l.Debug().Msg("LoginHandler: Received request")
+
+		if cfg.OIDCEnabled() && cfg.OIDCDisablePasswordLogin() {
+			l.Debug().Msg("LoginHandler: Password login is disabled")
+			utils.WriteError(w, "password login is disabled", http.StatusForbidden)
+			return
+		}
 
 		body, err := utils.DecodeBody[struct {
 			Username   string `json:"username"`

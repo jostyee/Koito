@@ -25,6 +25,7 @@ import (
 	"github.com/gabehf/koito/internal/logger"
 	mbz "github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/models"
+	"github.com/gabehf/koito/internal/oidcauth"
 	"github.com/gabehf/koito/internal/utils"
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
@@ -213,13 +214,35 @@ func Run(
 		l.Info().Msg("Engine: The environment variable " + cfg.ALLOWED_HOSTS_ENV + " is no longer used and can be removed.")
 	}
 
+	var oidcProvider *oidcauth.Provider
+	if cfg.OIDCEnabled() {
+		l.Info().Msgf("Engine: Initializing OIDC provider (%s)", cfg.OIDCIssuerUrl())
+		oidcProvider = oidcauth.NewProvider(oidcauth.Config{
+			IssuerURL:     cfg.OIDCIssuerUrl(),
+			ClientID:      cfg.OIDCClientId(),
+			ClientSecret:  cfg.OIDCClientSecret(),
+			RedirectURL:   cfg.OIDCRedirectUrl(),
+			Scopes:        cfg.OIDCScopes(),
+			UsernameClaim: cfg.OIDCUsernameClaim(),
+			GroupsClaim:   cfg.OIDCGroupsClaim(),
+			AllowedGroups: cfg.OIDCAllowedGroups(),
+		})
+		initCtx, cancelInit := context.WithTimeout(ctx, 10*time.Second)
+		if err := oidcProvider.Init(initCtx); err != nil {
+			l.Warn().Err(err).Msg("Engine: OIDC discovery failed at startup; will retry on login")
+		} else {
+			l.Info().Msg("Engine: OIDC provider initialized")
+		}
+		cancelInit()
+	}
+
 	var ready atomic.Bool
 	mux := chi.NewRouter()
 	mux.Use(middleware.WithRequestID)
 	mux.Use(middleware.Logger(l))
 	mux.Use(chimiddleware.Recoverer)
 	mux.Use(chimiddleware.RealIP)
-	bindRoutes(mux, &ready, store, mbzC)
+	bindRoutes(mux, &ready, store, mbzC, oidcProvider)
 
 	httpServer := &http.Server{
 		Addr:    cfg.ListenAddr(),

@@ -204,3 +204,69 @@ func ForceTZ() *time.Location {
 	defer lock.RUnlock()
 	return globalConfig.forceTZ
 }
+
+func OIDCEnabled() bool {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcEnabled
+}
+
+func OIDCIssuerUrl() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcIssuerUrl
+}
+
+func OIDCClientId() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcClientId
+}
+
+func OIDCClientSecret() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcClientSecret
+}
+
+func OIDCRedirectUrl() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcRedirectUrl
+}
+
+func OIDCScopes() []string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcScopes
+}
+
+func OIDCUsernameClaim() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcUsernameClaim
+}
+
+func OIDCGroupsClaim() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcGroupsClaim
+}
+
+func OIDCAllowedGroups() []string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcAllowedGroups
+}
+
+func OIDCProviderName() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcProviderName
+}
+
+func OIDCDisablePasswordLogin() bool {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcDisablePasswordLogin
+}

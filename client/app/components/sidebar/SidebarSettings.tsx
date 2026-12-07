@@ -10,7 +10,13 @@ interface Props {
 
 export default function SidebarSettings({ size }: Props) {
   const [open, setOpen] = useState(false);
-  const { updateAvailable } = useAppContext();
+  const { updateAvailable, oidcError, user } = useAppContext();
+
+  useEffect(() => {
+    if (oidcError && !user) {
+      setOpen(true);
+    }
+  }, [oidcError, user]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
