@@ -436,6 +436,10 @@ type ApiError = {
 };
 type Config = {
   default_theme: string;
+  force_tz?: string;
+  oidc_enabled?: boolean;
+  oidc_provider_name?: string;
+  oidc_disable_password_login?: boolean;
 };
 type NowPlaying = {
   currently_playing: boolean;

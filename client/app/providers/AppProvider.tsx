@@ -2,6 +2,7 @@ import { getCfg, type User } from "api/api";
 import { createContext, useContext, useEffect, useState } from "react";
 import pkg from "../../package.json";
 import semver from "semver";
+import { setForcedTimezone } from "~/tz";
 
 function isNewerVersion(current: string, latest: string): boolean {
   return semver.gt(latest, current);
@@ -12,6 +13,12 @@ interface AppContextType {
   configurableHomeActivity: boolean;
   homeItems: number;
   defaultTheme: string;
+  forceTz: string | undefined;
+  oidcEnabled: boolean;
+  oidcProviderName: string;
+  oidcDisablePasswordLogin: boolean;
+  oidcError: string;
+  clearOidcError: () => void;
   currentVersion: string;
   updateAvailable: boolean;
   firstActivity: Date | undefined;
@@ -35,6 +42,13 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [defaultTheme, setDefaultTheme] = useState<string | undefined>(
     undefined,
   );
+  const [forceTz, setForceTz] = useState<string | undefined>(undefined);
+  const [oidcEnabled, setOidcEnabled] = useState<boolean>(false);
+  const [oidcProviderName, setOidcProviderName] = useState<string>("SSO");
+  const [oidcDisablePasswordLogin, setOidcDisablePasswordLogin] =
+    useState<boolean>(false);
+  const [oidcError, setOidcError] = useState<string>("");
+  const clearOidcError = () => setOidcError("");
   const [configurableHomeActivity, setConfigurableHomeActivity] =
     useState<boolean>(false);
   const [homeItems, setHomeItems] = useState<number>(0);
@@ -69,6 +83,16 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       } else {
         setDefaultTheme("yuu");
       }
+
+      if (cfg.force_tz) {
+        setForcedTimezone(cfg.force_tz);
+        setForceTz(cfg.force_tz);
+      }
+      setOidcEnabled(Boolean(cfg.oidc_enabled));
+      if (cfg.oidc_provider_name) {
+        setOidcProviderName(cfg.oidc_provider_name);
+      }
+      setOidcDisablePasswordLogin(Boolean(cfg.oidc_disable_password_login));
     });
 
     fetch("/apis/web/v1/first-activity")
@@ -91,6 +115,12 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     configurableHomeActivity,
     homeItems,
     defaultTheme,
+    forceTz,
+    oidcEnabled,
+    oidcProviderName,
+    oidcDisablePasswordLogin,
+    oidcError,
+    clearOidcError,
     currentVersion,
     updateAvailable,
     firstActivity,
