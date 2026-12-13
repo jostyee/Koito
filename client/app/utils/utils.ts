@@ -1,4 +1,5 @@
 import Timeframe from "~/types/timeframe";
+import { formatDate, formatTime } from "~/tz";
 
 const timeframeToInterval = (timeframe: Timeframe): string => {
   switch (timeframe) {
@@ -44,13 +45,13 @@ function timeSince(date: Date) {
 
   // 1 day
   if (seconds > 86400) {
-    const dateString = date.toLocaleDateString([], {
+    const dateString = formatDate(date, {
       month: "numeric",
       year: "2-digit",
       day: "numeric",
     });
 
-    const timeString = date.toLocaleTimeString([], {
+    const timeString = formatTime(date, {
       timeStyle: "short",
     });
     return `${dateString} ${timeString}`;

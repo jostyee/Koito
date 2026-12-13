@@ -209,30 +209,39 @@ func (s *Sqlite) GetListenStreak(ctx context.Context, opts db.ListenActivityOpts
 }
 
 func (s *Sqlite) GetActiveDays(ctx context.Context, tz *time.Location) (int, error) {
+	if tz == nil {
+		tz = time.UTC
+	}
 
-	now := time.Now()
+	now := time.Now().In(tz)
 	eodUnix := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, tz).Unix()
 
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT (listened_at / 86400) * 86400 AS day_bucket,
-       	COUNT(*) AS listen_count
+		SELECT (listened_at / 3600) * 3600 AS hour_bucket
 		FROM listens
-		WHERE listened_at <= ?
-		GROUP BY day_bucket
-		ORDER BY day_bucket DESC`, eodUnix)
+		WHERE listened_at < ?
+		GROUP BY hour_bucket`, eodUnix)
 
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return 0, fmt.Errorf("GetListenStreak: %w", err)
+		return 0, fmt.Errorf("GetActiveDays: %w", err)
 	}
 	defer rows.Close()
 
-	count := 0
-
+	daySet := make(map[time.Time]struct{})
 	for rows.Next() {
-		count++
+		var hourUnix int64
+		if err := rows.Scan(&hourUnix); err != nil {
+			return 0, fmt.Errorf("GetActiveDays: %w", err)
+		}
+		t := time.Unix(hourUnix, 0).In(tz)
+		day := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, tz)
+		daySet[day] = struct{}{}
+	}
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("GetActiveDays: %w", err)
 	}
 
-	return count, nil
+	return len(daySet), nil
 }
 
 func (s *Sqlite) GetLongestListenStreak(ctx context.Context, opts db.ListenActivityOpts) (int, error) {

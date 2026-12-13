@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { average } from "color.js";
 import { type PaginatedResponse } from "api/api";
 import PeriodSelector from "~/components/PeriodSelector";
+import { getAppTimezone } from "~/tz";
 import { useAppContext } from "~/providers/AppProvider";
 
 interface ChartLayoutProps<T> {
@@ -199,10 +200,12 @@ export default function ChartLayout<T>({
       }
     }
 
+    const tz = getAppTimezone();
     const formatter = new Intl.DateTimeFormat(undefined, {
       year: "numeric",
       month: "long",
       day: "numeric",
+      ...(tz ? { timeZone: tz } : {}),
     });
 
     return `${formatter.format(from)} – ${formatter.format(to)}`;

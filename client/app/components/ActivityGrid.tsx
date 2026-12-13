@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import Popup from "./Popup";
+import { formatDate } from "~/tz";
 import {
   apiFetch,
   type ListenActivityItem,
@@ -165,7 +166,7 @@ export default function ActivityGrid({
                     position="top"
                     space={12}
                     extraClasses="left-2"
-                    inner={`${cell.date.toLocaleDateString()} ${
+                    inner={`${formatDate(cell.date)} ${
                       cell.listens
                     } plays`}
                   >

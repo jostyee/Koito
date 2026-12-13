@@ -4,6 +4,7 @@ import Image from "./primitives/Image";
 import { type Listen, type NowPlaying } from "api/api";
 import { Link } from "react-router";
 import { timeSince } from "~/utils/utils";
+import { formatDateTime } from "~/tz";
 import { useAppContext } from "~/providers/AppProvider";
 
 interface ListensTableProps {
@@ -97,7 +98,7 @@ export default function ListensTable({
             </td>
             <td
               className={`text-end whitespace-nowrap ${timeColClasses}`}
-              title={new Date(item.time).toString()}
+              title={formatDateTime(new Date(item.time))}
             >
               {timeSince(new Date(item.time))}
             </td>

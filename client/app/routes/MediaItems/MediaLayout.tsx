@@ -11,6 +11,7 @@ import EditModal from "~/components/modals/EditModal/EditModal";
 import AddListenModal from "~/components/modals/AddListenModal";
 import MbzIcon from "~/components/icons/MbzIcon";
 import { timeListenedString } from "~/utils/utils";
+import { formatDate, formatDateTime } from "~/tz";
 import { Link } from "react-router";
 import useWindowWidth from "~/hooks/useWindowWidth";
 
@@ -129,9 +130,9 @@ export default function MediaLayout(props: Props) {
                 </p>
               )}
               {props.firstListen > 0 && (
-                <p title={new Date(props.firstListen * 1000).toLocaleString()}>
+                <p title={formatDateTime(new Date(props.firstListen * 1000))}>
                   Listening since{" "}
-                  {new Date(props.firstListen * 1000).toLocaleDateString()}
+                  {formatDate(new Date(props.firstListen * 1000))}
                 </p>
               )}
             </div>

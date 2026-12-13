@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Modal } from "./Modal";
 import { AsyncButton } from "../AsyncButton";
 import { submitListen } from "api/api";
 import { useNavigate } from "react-router";
 import SubHeader from "../primitives/SubHeader";
+import { useAppContext } from "~/providers/AppProvider";
+import { formatDateForDatetimeLocal, parseDatetimeLocal } from "~/tz";
 
 interface Props {
   open: boolean;
@@ -12,10 +14,18 @@ interface Props {
 }
 
 export default function AddListenModal({ open, setOpen, trackid }: Props) {
+  const { forceTz } = useAppContext();
   const [ts, setTS] = useState<Date>(new Date());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (open) {
+      setTS(new Date());
+      setError("");
+    }
+  }, [open]);
 
   const close = () => {
     setOpen(false);
@@ -34,13 +44,6 @@ export default function AddListenModal({ open, setOpen, trackid }: Props) {
     });
   };
 
-  const formatForDatetimeLocal = (d: Date) => {
-    const pad = (n: number) => n.toString().padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
-      d.getDate()
-    )}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  };
-
   return (
     <Modal isOpen={open} onClose={close}>
       <SubHeader>Add Listen</SubHeader>
@@ -48,8 +51,13 @@ export default function AddListenModal({ open, setOpen, trackid }: Props) {
         <input
           type="datetime-local"
           className="w-full mx-auto fg bg rounded p-2"
-          value={formatForDatetimeLocal(ts)}
-          onChange={(e) => setTS(new Date(e.target.value))}
+          value={formatDateForDatetimeLocal(ts, forceTz)}
+          onChange={(e) => {
+            const parsed = parseDatetimeLocal(e.target.value, forceTz);
+            if (parsed) {
+              setTS(parsed);
+            }
+          }}
         />
         <AsyncButton loading={loading} onClick={submit}>
           Submit
