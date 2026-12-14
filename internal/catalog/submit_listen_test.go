@@ -1050,3 +1050,99 @@ func TestSubmitListen_MusicBrainzUnreachableMBIDMappings(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected artist to have correct musicbrainz id")
 }
+
+// A release can contain the same recording twice under different titles, e.g. the stereo and mono
+// mixes on a SACD where MusicBrainz links both tracks to the same recording
+// ("Purple Haze" / "Purple Haze (mono)"). These must be tracked as distinct tracks.
+func TestSubmitListen_SameRecordingDifferentTitleOnSameRelease(t *testing.T) {
+	store := newTestDB()
+	setupTestDataWithMbzIDs(store, t)
+
+	ctx := context.Background()
+	mbzc := &mbz.MbzMockCaller{
+		Artists:  mbzArtistData,
+		Releases: mbzReleaseData,
+		Tracks:   mbzTrackData,
+	}
+	trackMbzID := uuid.MustParse("00000000-0000-0000-0000-000000001001")
+	listenTime := time.Now()
+	submit := func(title string) {
+		listenTime = listenTime.Add(-5 * time.Minute)
+		err := catalog.SubmitListen(ctx, store, catalog.SubmitListenOpts{
+			MbzCaller:      mbzc,
+			ArtistNames:    []string{"ATARASHII GAKKO!"},
+			Artist:         "ATARASHII GAKKO!",
+			ArtistMbzIDs:   []uuid.UUID{uuid.MustParse("00000000-0000-0000-0000-000000000001")},
+			TrackTitle:     title,
+			RecordingMbzID: trackMbzID,
+			ReleaseTitle:   "AG! Calling",
+			ReleaseMbzID:   uuid.MustParse("00000000-0000-0000-0000-000000000101"),
+			Time:           listenTime,
+			UserID:         1,
+		})
+		require.NoError(t, err)
+	}
+
+	submit("Tokyo Calling (mono)")
+	submit("Tokyo Calling (mono)")
+	submit("tokyo  calling") // case / whitespace variant of the existing track
+
+	count, err := store.Count(`SELECT COUNT(*) FROM tracks`)
+	require.NoError(t, err)
+	assert.Equal(t, 2, count, "expected exactly one additional track for the mono version")
+
+	count, err = store.Count(`SELECT COUNT(*) FROM tracks_with_title WHERE title = $1`, "Tokyo Calling (mono)")
+	require.NoError(t, err)
+	assert.Equal(t, 1, count)
+
+	count, err = store.Count(`SELECT COUNT(*) FROM listens WHERE track_id = 1`)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count, "only the case variant should be counted for the original track")
+
+	count, err = store.Count(`
+	SELECT COUNT(*) FROM listens l JOIN tracks_with_title t ON l.track_id = t.id WHERE t.title = $1
+	`, "Tokyo Calling (mono)")
+	require.NoError(t, err)
+	assert.Equal(t, 2, count)
+
+	// the original track keeps the MusicBrainz ID
+	count, err = store.Count(`SELECT COUNT(*) FROM tracks WHERE id = 1 AND musicbrainz_id = $1`, trackMbzID)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count)
+}
+
+// The same recording on another release must not fail on the UNIQUE tracks.musicbrainz_id constraint.
+func TestSubmitListen_SameRecordingOnDifferentRelease(t *testing.T) {
+	store := newTestDB()
+	setupTestDataWithMbzIDs(store, t)
+
+	ctx := context.Background()
+	mbzc := &mbz.MbzMockCaller{
+		Artists: mbzArtistData,
+		Tracks:  mbzTrackData,
+	}
+	trackMbzID := uuid.MustParse("00000000-0000-0000-0000-000000001001")
+	for i := range 2 {
+		err := catalog.SubmitListen(ctx, store, catalog.SubmitListenOpts{
+			MbzCaller:      mbzc,
+			ArtistNames:    []string{"ATARASHII GAKKO!"},
+			Artist:         "ATARASHII GAKKO!",
+			ArtistMbzIDs:   []uuid.UUID{uuid.MustParse("00000000-0000-0000-0000-000000000001")},
+			TrackTitle:     "Tokyo Calling",
+			RecordingMbzID: trackMbzID,
+			ReleaseTitle:   "Another Compilation",
+			ReleaseMbzID:   uuid.MustParse("00000000-0000-0000-0000-00000000f101"),
+			Time:           time.Now().Add(-time.Duration(i+1) * 5 * time.Minute),
+			UserID:         1,
+		})
+		require.NoError(t, err)
+	}
+
+	count, err := store.Count(`SELECT COUNT(*) FROM tracks`)
+	require.NoError(t, err)
+	assert.Equal(t, 2, count)
+
+	count, err = store.Count(`SELECT COUNT(*) FROM listens WHERE track_id <> 1`)
+	require.NoError(t, err)
+	assert.Equal(t, 2, count)
+}

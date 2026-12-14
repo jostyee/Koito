@@ -42,7 +42,37 @@ func New() (*Sqlite, error) {
 		return nil, fmt.Errorf("sqlite.New: goose: %w", err)
 	}
 
+	if err := ensureArtistInfoTable(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("sqlite.New: ensure artist_mbz_info: %w", err)
+	}
+
 	return &Sqlite{db: db}, nil
+}
+
+// ensureArtistInfoTable guarantees artist_mbz_info exists even if goose_db_version
+// already had a version >= 3 (e.g. carried over from an older migration history).
+func ensureArtistInfoTable(db *sql.DB) error {
+	_, err := db.Exec(`
+CREATE TABLE IF NOT EXISTS artist_mbz_info (
+    artist_id       INTEGER PRIMARY KEY REFERENCES artists(id) ON DELETE CASCADE,
+    musicbrainz_id  TEXT NOT NULL,
+    artist_type     TEXT NOT NULL DEFAULT '',
+    gender          TEXT NOT NULL DEFAULT '',
+    disambiguation  TEXT NOT NULL DEFAULT '',
+    area            TEXT NOT NULL DEFAULT '',
+    begin_area      TEXT NOT NULL DEFAULT '',
+    life_span_begin TEXT NOT NULL DEFAULT '',
+    life_span_end   TEXT NOT NULL DEFAULT '',
+    life_span_ended INTEGER NOT NULL DEFAULT 0,
+    genres          TEXT NOT NULL DEFAULT '[]',
+    annotation      TEXT NOT NULL DEFAULT '',
+    bio             TEXT NOT NULL DEFAULT '',
+    bio_url         TEXT NOT NULL DEFAULT '',
+    official_url    TEXT NOT NULL DEFAULT '',
+    fetched_at      INTEGER NOT NULL
+);`)
+	return err
 }
 
 // NewInMemory opens an isolated in-memory SQLite database and runs migrations.

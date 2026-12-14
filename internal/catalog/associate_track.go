@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
@@ -50,8 +51,20 @@ func matchTrackByMbzID(ctx context.Context, d db.TrackStore, opts AssociateTrack
 		ReleaseID: opts.AlbumID,
 	})
 	if err == nil {
-		l.Debug().Msgf("Found track '%s' by MusicBrainz ID", track.Title)
-		return track, nil
+		matches, err := trackTitleMatches(ctx, d, track, opts.TrackName)
+		if err != nil {
+			return nil, fmt.Errorf("matchTrackByMbzID: %w", err)
+		}
+		if matches {
+			l.Debug().Msgf("Found track '%s' by MusicBrainz ID", track.Title)
+			return track, nil
+		}
+		// The same recording appears more than once on this release under different titles,
+		// e.g. a release containing both the stereo and mono mixes where both tracks are linked
+		// to the same recording ("Purple Haze" / "Purple Haze (mono)"). These are distinct tracks.
+		l.Debug().Msgf("Track '%s' found by MusicBrainz ID, but title '%s' does not match; treating as a distinct track",
+			track.Title, opts.TrackName)
+		return matchSameRecordingDifferentTitle(ctx, d, opts)
 	} else if !errors.Is(err, db.ErrNotFound) {
 		return nil, fmt.Errorf("matchTrackByMbzID: %w", err)
 	} else {
@@ -60,9 +73,20 @@ func matchTrackByMbzID(ctx context.Context, d db.TrackStore, opts AssociateTrack
 		if err != nil {
 			return nil, fmt.Errorf("matchTrackByMbzID: %w", err)
 		}
-		l.Debug().Msgf("Updating track '%s' with MusicBrainz ID %s", opts.TrackName, opts.TrackMbzID)
 		if track.MbzID == nil || *track.MbzID == uuid.Nil {
-			err := d.UpdateTrack(ctx, db.UpdateTrackOpts{
+			available, err := recordingMbzIDAvailable(ctx, d, opts.TrackMbzID)
+			if err != nil {
+				return nil, fmt.Errorf("matchTrackByMbzID: %w", err)
+			}
+			if !available {
+				// MusicBrainz ID already belongs to another track (e.g. on another release),
+				// and musicbrainz_id is UNIQUE, so leave this track without one.
+				l.Debug().Msgf("MusicBrainz ID %s is already used by another track, not updating track '%s'",
+					opts.TrackMbzID, track.Title)
+				return track, nil
+			}
+			l.Debug().Msgf("Updating track '%s' with MusicBrainz ID %s", opts.TrackName, opts.TrackMbzID)
+			err = d.UpdateTrack(ctx, db.UpdateTrackOpts{
 				ID:            track.ID,
 				MusicBrainzID: opts.TrackMbzID,
 			})
@@ -116,20 +140,106 @@ func matchTrackByTrackInfo(ctx context.Context, d db.TrackStore, opts AssociateT
 		}
 	}
 	l.Debug().Msgf("Track '%s' could not be found by title and artist match", opts.TrackName)
+	return createTrack(ctx, d, opts)
+}
+
+// matchSameRecordingDifferentTitle handles a recording MBID that is already associated with a track
+// on this release under a different title. The track is matched by its own title only, and created
+// if it does not exist yet.
+func matchSameRecordingDifferentTitle(ctx context.Context, d db.TrackStore, opts AssociateTrackOpts) (*models.Track, error) {
+	l := logger.FromContext(ctx)
+	track, err := d.GetTrack(ctx, db.GetTrackOpts{
+		Title:     opts.TrackName,
+		ReleaseID: opts.AlbumID,
+		ArtistIDs: opts.ArtistIDs,
+	})
+	if err == nil {
+		l.Debug().Msgf("Track '%s' found by title, release and artist match", track.Title)
+		return track, nil
+	} else if !errors.Is(err, db.ErrNotFound) {
+		return nil, fmt.Errorf("matchSameRecordingDifferentTitle: %w", err)
+	}
+	// Deliberately skip the MusicBrainz recording title fallback used in matchTrackByTrackInfo:
+	// it would resolve back to the track that was just ruled out.
+	t, err := createTrack(ctx, d, opts)
+	if err != nil {
+		return nil, fmt.Errorf("matchSameRecordingDifferentTitle: %w", err)
+	}
+	return t, nil
+}
+
+// createTrack saves a new track. The recording MBID is only stored if no other track uses it yet,
+// since tracks.musicbrainz_id is UNIQUE while the same recording can legitimately appear on several
+// releases, or several times on the same release.
+func createTrack(ctx context.Context, d db.TrackStore, opts AssociateTrackOpts) (*models.Track, error) {
+	l := logger.FromContext(ctx)
+	mbzID := opts.TrackMbzID
+	if mbzID != uuid.Nil {
+		available, err := recordingMbzIDAvailable(ctx, d, mbzID)
+		if err != nil {
+			return nil, fmt.Errorf("createTrack: %w", err)
+		}
+		if !available {
+			l.Debug().Msgf("MusicBrainz ID %s is already used by another track, creating track '%s' without it",
+				mbzID, opts.TrackName)
+			mbzID = uuid.Nil
+		}
+	}
 	t, err := d.SaveTrack(ctx, db.SaveTrackOpts{
-		RecordingMbzID: opts.TrackMbzID,
+		RecordingMbzID: mbzID,
 		AlbumID:        opts.AlbumID,
 		Title:          opts.TrackName,
 		ArtistIDs:      opts.ArtistIDs,
 		Duration:       opts.Duration,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("matchTrackByTrackInfo: %w", err)
+		return nil, fmt.Errorf("createTrack: %w", err)
 	}
-	if opts.TrackMbzID == uuid.Nil {
+	if mbzID == uuid.Nil {
 		l.Info().Msgf("Created track '%s' with title and artist", opts.TrackName)
 	} else {
 		l.Info().Msgf("Created track '%s' with MusicBrainz Recording ID", opts.TrackName)
 	}
 	return t, nil
+}
+
+// recordingMbzIDAvailable reports whether no track is associated with the given recording MBID yet.
+func recordingMbzIDAvailable(ctx context.Context, d db.TrackStore, mbzID uuid.UUID) (bool, error) {
+	_, err := d.GetTrack(ctx, db.GetTrackOpts{MusicBrainzID: mbzID})
+	if errors.Is(err, db.ErrNotFound) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("recordingMbzIDAvailable: %w", err)
+	}
+	return false, nil
+}
+
+// trackTitleMatches reports whether title refers to the given track, comparing against the track's
+// title and all of its aliases, ignoring case, whitespace and typographic quote differences.
+func trackTitleMatches(ctx context.Context, d db.TrackStore, track *models.Track, title string) (bool, error) {
+	want := normalizeTrackTitle(title)
+	if normalizeTrackTitle(track.Title) == want {
+		return true, nil
+	}
+	aliases, err := d.GetAllTrackAliases(ctx, track.ID)
+	if err != nil {
+		return false, fmt.Errorf("trackTitleMatches: %w", err)
+	}
+	for _, a := range aliases {
+		if normalizeTrackTitle(a.Alias) == want {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+var trackTitleQuoteReplacer = strings.NewReplacer(
+	"\u2018", "'", "\u2019", "'", "\u201B", "'", "\u2032", "'", "`", "'", "\u00B4", "'",
+	"\u201C", "\"", "\u201D", "\"", "\u201F", "\"", "\u2033", "\"",
+)
+
+func normalizeTrackTitle(s string) string {
+	s = trackTitleQuoteReplacer.Replace(s)
+	return strings.ToLower(strings.Join(strings.Fields(s), " "))
 }

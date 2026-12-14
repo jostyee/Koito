@@ -76,6 +76,19 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     setConfigurableHomeActivity(true);
     setHomeItems(12);
 
+    const params = new URLSearchParams(window.location.search);
+    const errParam = params.get("oidc_error");
+    if (errParam) {
+      setOidcError(errParam);
+      params.delete("oidc_error");
+      const nextSearch = params.toString();
+      const nextUrl =
+        window.location.pathname +
+        (nextSearch ? `?${nextSearch}` : "") +
+        window.location.hash;
+      window.history.replaceState({}, "", nextUrl);
+    }
+
     getCfg().then((cfg) => {
       console.log(cfg);
       if (cfg.default_theme !== "") {
@@ -83,7 +96,6 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       } else {
         setDefaultTheme("yuu");
       }
-
       if (cfg.force_tz) {
         setForcedTimezone(cfg.force_tz);
         setForceTz(cfg.force_tz);

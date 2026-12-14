@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/google/uuid"
@@ -23,6 +24,7 @@ type MusicBrainzArtist struct {
 	Type           string                      `json:"type"`
 	Gender         string                      `json:"gender"`
 	Disambiguation string                      `json:"disambiguation"`
+	Country        string                      `json:"country"`
 	Area           MusicBrainzArea             `json:"area"`
 	BeginArea      MusicBrainzArea             `json:"begin-area"`
 	LifeSpan       MusicBrainzLifeSpan         `json:"life-span"`
@@ -156,8 +158,10 @@ func (c *MusicBrainzClient) GetArtistInfo(ctx context.Context, id uuid.UUID) (*M
 		}
 	}
 
-	// Best-effort Wikipedia summary lookup (same source MusicBrainz uses on its artist pages)
-	bio, bioURL, err := fetchWikipediaBio(ctx, c.userAgent, wikipediaURL, wikidataURL)
+	// Best-effort Wikipedia summary lookup (same source MusicBrainz uses on its artist pages).
+	// Prefer Chinese Wikipedia for East Asian artists and English Wikipedia for Western/other artists.
+	preferZh := isEastAsianArtist(mbzArtist)
+	bio, bioURL, err := fetchWikipediaBio(ctx, c.userAgent, wikipediaURL, wikidataURL, preferZh)
 	if err != nil {
 		l.Debug().Err(err).Msg("GetArtistInfo: Could not fetch Wikipedia bio (continuing with MusicBrainz metadata)")
 	} else {
@@ -166,6 +170,60 @@ func (c *MusicBrainzClient) GetArtistInfo(ctx context.Context, id uuid.UUID) (*M
 	}
 
 	return info, nil
+}
+
+var eastAsianCountryCodes = map[string]bool{
+	"CN": true,
+	"TW": true,
+	"HK": true,
+	"MO": true,
+	"JP": true,
+	"KR": true,
+	"KP": true,
+}
+
+var eastAsianAreaNames = map[string]bool{
+	"china":       true,
+	"taiwan":      true,
+	"hong kong":   true,
+	"macao":       true,
+	"macau":       true,
+	"japan":       true,
+	"south korea": true,
+	"north korea": true,
+	"korea":       true,
+}
+
+func isEastAsianArtist(artist *MusicBrainzArtist) bool {
+	if artist == nil {
+		return false
+	}
+	if eastAsianCountryCodes[strings.ToUpper(strings.TrimSpace(artist.Country))] {
+		return true
+	}
+	for _, code := range artist.Area.Iso3166_1Codes {
+		if eastAsianCountryCodes[strings.ToUpper(strings.TrimSpace(code))] {
+			return true
+		}
+	}
+	for _, code := range artist.BeginArea.Iso3166_1Codes {
+		if eastAsianCountryCodes[strings.ToUpper(strings.TrimSpace(code))] {
+			return true
+		}
+	}
+	if eastAsianAreaNames[strings.ToLower(strings.TrimSpace(artist.Area.Name))] ||
+		eastAsianAreaNames[strings.ToLower(strings.TrimSpace(artist.BeginArea.Name))] {
+		return true
+	}
+	for _, r := range artist.Name {
+		if unicode.Is(unicode.Han, r) ||
+			unicode.Is(unicode.Hiragana, r) ||
+			unicode.Is(unicode.Katakana, r) ||
+			unicode.Is(unicode.Hangul, r) {
+			return true
+		}
+	}
+	return false
 }
 
 func extractTopTags(genres, tags []MusicBrainzTag, limit int) []string {
@@ -201,26 +259,36 @@ func extractTopTags(genres, tags []MusicBrainzTag, limit int) []string {
 	return out
 }
 
-func fetchWikipediaBio(ctx context.Context, userAgent, wikipediaURL, wikidataURL string) (string, string, error) {
+func fetchWikipediaBio(ctx context.Context, userAgent, wikipediaURL, wikidataURL string, preferZh bool) (string, string, error) {
 	if wikipediaURL == "" && wikidataURL == "" {
 		return "", "", nil
 	}
 
 	client := &http.Client{Timeout: 8 * time.Second}
+	wantLang := "en"
+	if preferZh {
+		wantLang = "zh"
+	}
+
+	var directLang, directTitle string
+	if wikipediaURL != "" {
+		directLang, directTitle = parseWikipediaURL(wikipediaURL)
+	}
 
 	var lang, title string
-	if wikipediaURL != "" {
-		lang, title = parseWikipediaURL(wikipediaURL)
-	}
-	if (lang == "" || title == "") && wikidataURL != "" {
-		qid := parseWikidataID(wikidataURL)
-		if qid != "" {
+	if directLang == wantLang && directTitle != "" {
+		lang, title = directLang, directTitle
+	} else if wikidataURL != "" {
+		if qid := parseWikidataID(wikidataURL); qid != "" {
 			var err error
-			lang, title, err = resolveWikipediaFromWikidata(ctx, client, userAgent, qid)
-			if err != nil {
+			lang, title, err = resolveWikipediaFromWikidata(ctx, client, userAgent, qid, preferZh)
+			if err != nil && directTitle == "" {
 				return "", "", err
 			}
 		}
+	}
+	if (lang == "" || title == "") && directLang != "" && directTitle != "" {
+		lang, title = directLang, directTitle
 	}
 	if lang == "" || title == "" {
 		return "", "", nil
@@ -309,7 +377,7 @@ func parseWikidataID(raw string) string {
 	return ""
 }
 
-func resolveWikipediaFromWikidata(ctx context.Context, client *http.Client, userAgent, qid string) (lang, title string, err error) {
+func resolveWikipediaFromWikidata(ctx context.Context, client *http.Client, userAgent, qid string, preferZh bool) (lang, title string, err error) {
 	apiURL := fmt.Sprintf("https://www.wikidata.org/w/api.php?action=wbgetentities&ids=%s&props=sitelinks&format=json", url.QueryEscape(qid))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL, nil)
 	if err != nil {
@@ -352,14 +420,24 @@ func resolveWikipediaFromWikidata(ctx context.Context, client *http.Client, user
 		return "", "", nil
 	}
 
-	// Prefer Chinese Wikipedia, then English Wikipedia
-	for _, pref := range []struct {
+	prefs := []struct {
 		key  string
 		lang string
 	}{
-		{"zhwiki", "zh"},
 		{"enwiki", "en"},
-	} {
+		{"zhwiki", "zh"},
+	}
+	if preferZh {
+		prefs = []struct {
+			key  string
+			lang string
+		}{
+			{"zhwiki", "zh"},
+			{"enwiki", "en"},
+		}
+	}
+
+	for _, pref := range prefs {
 		if sl, ok := entity.Sitelinks[pref.key]; ok && sl.Title != "" {
 			return pref.lang, sl.Title, nil
 		}

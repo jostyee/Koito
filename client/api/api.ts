@@ -302,7 +302,7 @@ function deleteListen(listen: Listen): Promise<Response> {
     },
   );
 }
-function getExport() {}
+function getExport() { }
 
 async function getRewindStats(args: timeframe): Promise<RewindStats> {
   const r = await fetch(

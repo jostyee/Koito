@@ -17,39 +17,39 @@ const (
 
 const (
 	// BASE_URL_ENV                  = "KOITO_BASE_URL"
-	DATABASE_URL_ENV               = "KOITO_DATABASE_URL"
-	SQLITE_ENABLED                 = "KOITO_SQLITE_ENABLED"
-	BIND_ADDR_ENV                  = "KOITO_BIND_ADDR"
-	LISTEN_PORT_ENV                = "KOITO_LISTEN_PORT"
-	ENABLE_STRUCTURED_LOGGING_ENV  = "KOITO_ENABLE_STRUCTURED_LOGGING"
-	ENABLE_FULL_IMAGE_CACHE_ENV    = "KOITO_ENABLE_FULL_IMAGE_CACHE"
-	LOG_LEVEL_ENV                  = "KOITO_LOG_LEVEL"
-	MUSICBRAINZ_URL_ENV            = "KOITO_MUSICBRAINZ_URL"
-	MUSICBRAINZ_RATE_LIMIT_ENV     = "KOITO_MUSICBRAINZ_RATE_LIMIT"
-	ENABLE_LBZ_RELAY_ENV           = "KOITO_ENABLE_LBZ_RELAY"
-	LBZ_RELAY_URL_ENV              = "KOITO_LBZ_RELAY_URL"
-	LBZ_RELAY_TOKEN_ENV            = "KOITO_LBZ_RELAY_TOKEN"
-	CONFIG_DIR_ENV                 = "KOITO_CONFIG_DIR"
-	DEFAULT_USERNAME_ENV           = "KOITO_DEFAULT_USERNAME"
-	DEFAULT_PASSWORD_ENV           = "KOITO_DEFAULT_PASSWORD"
-	DEFAULT_THEME_ENV              = "KOITO_DEFAULT_THEME"
-	DISABLE_DEEZER_ENV             = "KOITO_DISABLE_DEEZER"
-	DISABLE_COVER_ART_ARCHIVE_ENV  = "KOITO_DISABLE_COVER_ART_ARCHIVE"
-	DISABLE_MUSICBRAINZ_ENV        = "KOITO_DISABLE_MUSICBRAINZ"
-	SUBSONIC_URL_ENV               = "KOITO_SUBSONIC_URL"
-	SUBSONIC_PARAMS_ENV            = "KOITO_SUBSONIC_PARAMS"
-	LASTFM_API_KEY_ENV             = "KOITO_LASTFM_API_KEY"
-	SKIP_IMPORT_ENV                = "KOITO_SKIP_IMPORT"
-	ALLOWED_HOSTS_ENV              = "KOITO_ALLOWED_HOSTS"
-	CORS_ORIGINS_ENV               = "KOITO_CORS_ALLOWED_ORIGINS"
-	DISABLE_RATE_LIMIT_ENV         = "KOITO_DISABLE_RATE_LIMIT"
-	THROTTLE_IMPORTS_MS            = "KOITO_THROTTLE_IMPORTS_MS"
-	IMPORT_BEFORE_UNIX_ENV         = "KOITO_IMPORT_BEFORE_UNIX"
-	IMPORT_AFTER_UNIX_ENV          = "KOITO_IMPORT_AFTER_UNIX"
-	FETCH_IMAGES_DURING_IMPORT_ENV = "KOITO_FETCH_IMAGES_DURING_IMPORT"
-	ARTIST_SEPARATORS_ENV          = "KOITO_ARTIST_SEPARATORS_REGEX"
-	LOGIN_GATE_ENV                 = "KOITO_LOGIN_GATE"
-	FORCE_TZ                       = "KOITO_FORCE_TZ"
+	DATABASE_URL_ENV                = "KOITO_DATABASE_URL"
+	SQLITE_ENABLED                  = "KOITO_SQLITE_ENABLED"
+	BIND_ADDR_ENV                   = "KOITO_BIND_ADDR"
+	LISTEN_PORT_ENV                 = "KOITO_LISTEN_PORT"
+	ENABLE_STRUCTURED_LOGGING_ENV   = "KOITO_ENABLE_STRUCTURED_LOGGING"
+	ENABLE_FULL_IMAGE_CACHE_ENV     = "KOITO_ENABLE_FULL_IMAGE_CACHE"
+	LOG_LEVEL_ENV                   = "KOITO_LOG_LEVEL"
+	MUSICBRAINZ_URL_ENV             = "KOITO_MUSICBRAINZ_URL"
+	MUSICBRAINZ_RATE_LIMIT_ENV      = "KOITO_MUSICBRAINZ_RATE_LIMIT"
+	ENABLE_LBZ_RELAY_ENV            = "KOITO_ENABLE_LBZ_RELAY"
+	LBZ_RELAY_URL_ENV               = "KOITO_LBZ_RELAY_URL"
+	LBZ_RELAY_TOKEN_ENV             = "KOITO_LBZ_RELAY_TOKEN"
+	CONFIG_DIR_ENV                  = "KOITO_CONFIG_DIR"
+	DEFAULT_USERNAME_ENV            = "KOITO_DEFAULT_USERNAME"
+	DEFAULT_PASSWORD_ENV            = "KOITO_DEFAULT_PASSWORD"
+	DEFAULT_THEME_ENV               = "KOITO_DEFAULT_THEME"
+	DISABLE_DEEZER_ENV              = "KOITO_DISABLE_DEEZER"
+	DISABLE_COVER_ART_ARCHIVE_ENV   = "KOITO_DISABLE_COVER_ART_ARCHIVE"
+	DISABLE_MUSICBRAINZ_ENV         = "KOITO_DISABLE_MUSICBRAINZ"
+	SUBSONIC_URL_ENV                = "KOITO_SUBSONIC_URL"
+	SUBSONIC_PARAMS_ENV             = "KOITO_SUBSONIC_PARAMS"
+	LASTFM_API_KEY_ENV              = "KOITO_LASTFM_API_KEY"
+	SKIP_IMPORT_ENV                 = "KOITO_SKIP_IMPORT"
+	ALLOWED_HOSTS_ENV               = "KOITO_ALLOWED_HOSTS"
+	CORS_ORIGINS_ENV                = "KOITO_CORS_ALLOWED_ORIGINS"
+	DISABLE_RATE_LIMIT_ENV          = "KOITO_DISABLE_RATE_LIMIT"
+	THROTTLE_IMPORTS_MS             = "KOITO_THROTTLE_IMPORTS_MS"
+	IMPORT_BEFORE_UNIX_ENV          = "KOITO_IMPORT_BEFORE_UNIX"
+	IMPORT_AFTER_UNIX_ENV           = "KOITO_IMPORT_AFTER_UNIX"
+	FETCH_IMAGES_DURING_IMPORT_ENV  = "KOITO_FETCH_IMAGES_DURING_IMPORT"
+	ARTIST_SEPARATORS_ENV           = "KOITO_ARTIST_SEPARATORS_REGEX"
+	LOGIN_GATE_ENV                  = "KOITO_LOGIN_GATE"
+	FORCE_TZ                        = "KOITO_FORCE_TZ"
 	OIDC_ENABLED_ENV                = "KOITO_OIDC_ENABLED"
 	OIDC_ISSUER_URL_ENV             = "KOITO_OIDC_ISSUER_URL"
 	OIDC_CLIENT_ID_ENV              = "KOITO_OIDC_CLIENT_ID"
@@ -68,38 +68,38 @@ type config struct {
 	listenPort int
 	configDir  string
 	// baseUrl              string
-	sqliteEnabled          bool
-	databaseUrl            string
-	musicBrainzUrl         string
-	musicBrainzRateLimit   int
-	logLevel               int
-	structuredLogging      bool
-	lbzRelayEnabled        bool
-	lbzRelayUrl            string
-	lbzRelayToken          string
-	defaultPw              string
-	defaultUsername        string
-	defaultTheme           string
-	disableDeezer          bool
-	disableCAA             bool
-	disableMusicBrainz     bool
-	subsonicUrl            string
-	subsonicParams         string
-	lastfmApiKey           string
-	subsonicEnabled        bool
-	skipImport             bool
-	fetchImageDuringImport bool
-	allowedHosts           []string
-	allowAllHosts          bool
-	allowedOrigins         []string
-	disableRateLimit       bool
-	importThrottleMs       int
-	userAgent              string
-	importBefore           time.Time
-	importAfter            time.Time
-	artistSeparators       []*regexp.Regexp
-	loginGate              bool
-	forceTZ                *time.Location
+	sqliteEnabled            bool
+	databaseUrl              string
+	musicBrainzUrl           string
+	musicBrainzRateLimit     int
+	logLevel                 int
+	structuredLogging        bool
+	lbzRelayEnabled          bool
+	lbzRelayUrl              string
+	lbzRelayToken            string
+	defaultPw                string
+	defaultUsername          string
+	defaultTheme             string
+	disableDeezer            bool
+	disableCAA               bool
+	disableMusicBrainz       bool
+	subsonicUrl              string
+	subsonicParams           string
+	lastfmApiKey             string
+	subsonicEnabled          bool
+	skipImport               bool
+	fetchImageDuringImport   bool
+	allowedHosts             []string
+	allowAllHosts            bool
+	allowedOrigins           []string
+	disableRateLimit         bool
+	importThrottleMs         int
+	userAgent                string
+	importBefore             time.Time
+	importAfter              time.Time
+	artistSeparators         []*regexp.Regexp
+	loginGate                bool
+	forceTZ                  *time.Location
 	oidcEnabled              bool
 	oidcIssuerUrl            string
 	oidcClientId             string

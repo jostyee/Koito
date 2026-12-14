@@ -88,3 +88,16 @@ func TestGetArtistInfo(t *testing.T) {
 	assert.Equal(t, "Legendary rock trio.", info.Annotation)
 	assert.Equal(t, "https://www.jimihendrix.com/", info.OfficialURL)
 }
+
+func TestIsEastAsianArtist(t *testing.T) {
+	assert.True(t, isEastAsianArtist(&MusicBrainzArtist{Name: "RADWIMPS", Country: "JP"}))
+	assert.True(t, isEastAsianArtist(&MusicBrainzArtist{Name: "BTS", Country: "KR"}))
+	assert.True(t, isEastAsianArtist(&MusicBrainzArtist{Name: "Mayday", Area: MusicBrainzArea{Name: "Taiwan", Iso3166_1Codes: []string{"TW"}}}))
+	assert.True(t, isEastAsianArtist(&MusicBrainzArtist{Name: "周杰伦"}))
+	assert.True(t, isEastAsianArtist(&MusicBrainzArtist{Name: "宇多田ヒカル"}))
+	assert.True(t, isEastAsianArtist(&MusicBrainzArtist{Name: "아이유"}))
+
+	assert.False(t, isEastAsianArtist(&MusicBrainzArtist{Name: "The Jimi Hendrix Experience", Country: "GB", Area: MusicBrainzArea{Name: "United Kingdom"}}))
+	assert.False(t, isEastAsianArtist(&MusicBrainzArtist{Name: "Daft Punk", Country: "FR", Area: MusicBrainzArea{Name: "France"}}))
+	assert.False(t, isEastAsianArtist(&MusicBrainzArtist{Name: "Taylor Swift", Country: "US"}))
+}
