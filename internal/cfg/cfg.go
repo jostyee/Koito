@@ -50,6 +50,17 @@ const (
 	ARTIST_SEPARATORS_ENV          = "KOITO_ARTIST_SEPARATORS_REGEX"
 	LOGIN_GATE_ENV                 = "KOITO_LOGIN_GATE"
 	FORCE_TZ                       = "KOITO_FORCE_TZ"
+	OIDC_ENABLED_ENV                = "KOITO_OIDC_ENABLED"
+	OIDC_ISSUER_URL_ENV             = "KOITO_OIDC_ISSUER_URL"
+	OIDC_CLIENT_ID_ENV              = "KOITO_OIDC_CLIENT_ID"
+	OIDC_CLIENT_SECRET_ENV          = "KOITO_OIDC_CLIENT_SECRET"
+	OIDC_REDIRECT_URL_ENV           = "KOITO_OIDC_REDIRECT_URL"
+	OIDC_SCOPES_ENV                 = "KOITO_OIDC_SCOPES"
+	OIDC_USERNAME_CLAIM_ENV         = "KOITO_OIDC_USERNAME_CLAIM"
+	OIDC_GROUPS_CLAIM_ENV           = "KOITO_OIDC_GROUPS_CLAIM"
+	OIDC_ALLOWED_GROUPS_ENV         = "KOITO_OIDC_ALLOWED_GROUPS"
+	OIDC_PROVIDER_NAME_ENV          = "KOITO_OIDC_PROVIDER_NAME"
+	OIDC_DISABLE_PASSWORD_LOGIN_ENV = "KOITO_OIDC_DISABLE_PASSWORD_LOGIN"
 )
 
 type config struct {
@@ -89,6 +100,17 @@ type config struct {
 	artistSeparators       []*regexp.Regexp
 	loginGate              bool
 	forceTZ                *time.Location
+	oidcEnabled              bool
+	oidcIssuerUrl            string
+	oidcClientId             string
+	oidcClientSecret         string
+	oidcRedirectUrl          string
+	oidcScopes               []string
+	oidcUsernameClaim        string
+	oidcGroupsClaim          string
+	oidcAllowedGroups        []string
+	oidcProviderName         string
+	oidcDisablePasswordLogin bool
 }
 
 var (
@@ -225,6 +247,63 @@ func loadConfig(getenv func(string) string, version string) (*config, error) {
 		if err != nil {
 			return nil, fmt.Errorf("forced timezone '%s' is not a valid timezone", getenv(FORCE_TZ))
 		}
+	}
+
+	cfg.oidcEnabled = parseBool(getenv(OIDC_ENABLED_ENV))
+	if cfg.oidcEnabled {
+		cfg.oidcIssuerUrl = strings.TrimSpace(getenv(OIDC_ISSUER_URL_ENV))
+		cfg.oidcClientId = strings.TrimSpace(getenv(OIDC_CLIENT_ID_ENV))
+		cfg.oidcClientSecret = getenv(OIDC_CLIENT_SECRET_ENV)
+		cfg.oidcRedirectUrl = strings.TrimSpace(getenv(OIDC_REDIRECT_URL_ENV))
+
+		if cfg.oidcIssuerUrl == "" || cfg.oidcClientId == "" || cfg.oidcRedirectUrl == "" {
+			return nil, fmt.Errorf("loadConfig: invalid OIDC configuration: %s, %s, and %s must all be set when %s is true",
+				OIDC_ISSUER_URL_ENV, OIDC_CLIENT_ID_ENV, OIDC_REDIRECT_URL_ENV, OIDC_ENABLED_ENV)
+		}
+
+		cfg.oidcUsernameClaim = strings.TrimSpace(getenv(OIDC_USERNAME_CLAIM_ENV))
+		if cfg.oidcUsernameClaim == "" {
+			cfg.oidcUsernameClaim = "preferred_username"
+		}
+
+		cfg.oidcGroupsClaim = strings.TrimSpace(getenv(OIDC_GROUPS_CLAIM_ENV))
+		if cfg.oidcGroupsClaim == "" {
+			cfg.oidcGroupsClaim = "groups"
+		}
+
+		for g := range strings.SplitSeq(getenv(OIDC_ALLOWED_GROUPS_ENV), ",") {
+			if g = strings.TrimSpace(g); g != "" {
+				cfg.oidcAllowedGroups = append(cfg.oidcAllowedGroups, g)
+			}
+		}
+
+		rawScopes := strings.TrimSpace(getenv(OIDC_SCOPES_ENV))
+		if rawScopes != "" {
+			hasOpenID := false
+			for _, s := range strings.FieldsFunc(rawScopes, func(r rune) bool {
+				return r == ',' || r == ' ' || r == '\t'
+			}) {
+				if s == "openid" {
+					hasOpenID = true
+				}
+				cfg.oidcScopes = append(cfg.oidcScopes, s)
+			}
+			if !hasOpenID {
+				cfg.oidcScopes = append([]string{"openid"}, cfg.oidcScopes...)
+			}
+		} else {
+			cfg.oidcScopes = []string{"openid", "profile", "email"}
+			if len(cfg.oidcAllowedGroups) > 0 {
+				cfg.oidcScopes = append(cfg.oidcScopes, "groups")
+			}
+		}
+
+		cfg.oidcProviderName = strings.TrimSpace(getenv(OIDC_PROVIDER_NAME_ENV))
+		if cfg.oidcProviderName == "" {
+			cfg.oidcProviderName = "SSO"
+		}
+
+		cfg.oidcDisablePasswordLogin = parseBool(getenv(OIDC_DISABLE_PASSWORD_LOGIN_ENV))
 	}
 
 	switch strings.ToLower(getenv(LOG_LEVEL_ENV)) {

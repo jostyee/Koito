@@ -3,9 +3,11 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/db"
@@ -604,4 +606,115 @@ func (s *Sqlite) MergeArtists(ctx context.Context, fromId, toId int32, replaceIm
 		return fmt.Errorf("MergeArtists: clean: %w", err)
 	}
 	return tx.Commit()
+}
+
+func (s *Sqlite) GetArtistInfo(ctx context.Context, artistID int32) (*models.ArtistInfo, error) {
+	if artistID == 0 {
+		return nil, errors.New("GetArtistInfo: artist id must be specified")
+	}
+
+	var info models.ArtistInfo
+	var mbzIDStr, genresJSON string
+	var ended int
+	err := s.db.QueryRowContext(ctx, `
+		SELECT artist_id, musicbrainz_id, artist_type, gender, disambiguation,
+		       area, begin_area, life_span_begin, life_span_end, life_span_ended,
+		       genres, annotation, bio, bio_url, official_url, fetched_at
+		FROM artist_mbz_info
+		WHERE artist_id = ?`,
+		artistID,
+	).Scan(
+		&info.ArtistID,
+		&mbzIDStr,
+		&info.Type,
+		&info.Gender,
+		&info.Disambiguation,
+		&info.Area,
+		&info.BeginArea,
+		&info.LifeSpanBegin,
+		&info.LifeSpanEnd,
+		&ended,
+		&genresJSON,
+		&info.Annotation,
+		&info.Bio,
+		&info.BioURL,
+		&info.OfficialURL,
+		&info.FetchedAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("GetArtistInfo: %w", db.ErrNotFound)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("GetArtistInfo: %w", err)
+	}
+
+	if parsed, err := uuid.Parse(mbzIDStr); err == nil {
+		info.MbzID = &parsed
+	}
+	info.LifeSpanEnded = ended != 0
+	if genresJSON != "" {
+		_ = json.Unmarshal([]byte(genresJSON), &info.Genres)
+	}
+	if info.Genres == nil {
+		info.Genres = []string{}
+	}
+	return &info, nil
+}
+
+func (s *Sqlite) SaveArtistInfo(ctx context.Context, info *models.ArtistInfo) error {
+	if info == nil || info.ArtistID == 0 {
+		return errors.New("SaveArtistInfo: artist id must be specified")
+	}
+	var mbzIDStr string
+	if info.MbzID != nil && *info.MbzID != uuid.Nil {
+		mbzIDStr = info.MbzID.String()
+	}
+	genres := info.Genres
+	if genres == nil {
+		genres = []string{}
+	}
+	genresBytes, err := json.Marshal(genres)
+	if err != nil {
+		return fmt.Errorf("SaveArtistInfo: marshal genres: %w", err)
+	}
+	fetchedAt := info.FetchedAt
+	if fetchedAt == 0 {
+		fetchedAt = time.Now().Unix()
+		info.FetchedAt = fetchedAt
+	}
+	ended := 0
+	if info.LifeSpanEnded {
+		ended = 1
+	}
+
+	_, err = s.db.ExecContext(ctx, `
+		INSERT INTO artist_mbz_info (
+			artist_id, musicbrainz_id, artist_type, gender, disambiguation,
+			area, begin_area, life_span_begin, life_span_end, life_span_ended,
+			genres, annotation, bio, bio_url, official_url, fetched_at
+		) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+		ON CONFLICT(artist_id) DO UPDATE SET
+			musicbrainz_id  = excluded.musicbrainz_id,
+			artist_type     = excluded.artist_type,
+			gender          = excluded.gender,
+			disambiguation  = excluded.disambiguation,
+			area            = excluded.area,
+			begin_area      = excluded.begin_area,
+			life_span_begin = excluded.life_span_begin,
+			life_span_end   = excluded.life_span_end,
+			life_span_ended = excluded.life_span_ended,
+			genres          = excluded.genres,
+			annotation      = excluded.annotation,
+			bio             = excluded.bio,
+			bio_url         = excluded.bio_url,
+			official_url    = excluded.official_url,
+			fetched_at      = excluded.fetched_at`,
+		info.ArtistID, mbzIDStr, info.Type, info.Gender, info.Disambiguation,
+		info.Area, info.BeginArea, info.LifeSpanBegin, info.LifeSpanEnd, ended,
+		string(genresBytes), info.Annotation, info.Bio, info.BioURL, info.OfficialURL, fetchedAt,
+	)
+	if err != nil {
+		return fmt.Errorf("SaveArtistInfo: %w", err)
+	}
+	return nil
 }

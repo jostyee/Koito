@@ -40,3 +40,22 @@ type ArtistWithFullAliases struct {
 	FirstListen  int64      `json:"first_listen"`
 	IsPrimary    bool       `json:"is_primary,omitempty"`
 }
+
+type ArtistInfo struct {
+	ArtistID       int32      `json:"artist_id"`
+	MbzID          *uuid.UUID `json:"musicbrainz_id,omitempty"`
+	Type           string     `json:"type,omitempty"`
+	Gender         string     `json:"gender,omitempty"`
+	Disambiguation string     `json:"disambiguation,omitempty"`
+	Area           string     `json:"area,omitempty"`
+	BeginArea      string     `json:"begin_area,omitempty"`
+	LifeSpanBegin  string     `json:"life_span_begin,omitempty"`
+	LifeSpanEnd    string     `json:"life_span_end,omitempty"`
+	LifeSpanEnded  bool       `json:"life_span_ended"`
+	Genres         []string   `json:"genres"`
+	Annotation     string     `json:"annotation,omitempty"`
+	Bio            string     `json:"bio,omitempty"`
+	BioURL         string     `json:"bio_url,omitempty"`
+	OfficialURL    string     `json:"official_url,omitempty"`
+	FetchedAt      int64      `json:"fetched_at"`
+}

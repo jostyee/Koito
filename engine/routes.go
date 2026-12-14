@@ -45,6 +45,7 @@ func bindRoutes(
 			r.Get("/artist/{id}", handlers.GetArtistHandler(db))                  // done
 			r.Get("/artist/{id}/aliases", handlers.GetArtistAliasesHandler(db))   // done
 			r.Get("/artist/{id}/interest", handlers.GetArtistInterestHandler(db)) // done
+			r.Get("/artist/{id}/info", handlers.GetArtistInfoHandler(db, mbz))
 
 			r.Get("/album/{id}", handlers.GetAlbumHandler(db))                   // done
 			r.Get("/album/{id}/artists", handlers.GetArtistsForAlbumHandler(db)) // done
@@ -96,6 +97,7 @@ func bindRoutes(
 			r.Delete("/artist/{id}/aliases", handlers.DeleteArtistAliasHandler(db))
 			r.Post("/artist/{id}/merge", handlers.MergeArtistsHandler(db))
 			r.Post("/artist/{id}/aliases", handlers.CreateArtistAliasHandler(db))
+			r.Post("/artist/{id}/info/refresh", handlers.RefreshArtistInfoHandler(db, mbz))
 			r.Patch("/artist/{id}", handlers.UpdateArtistHandler(db))
 			r.Patch("/artist/{id}/image", handlers.ReplaceArtistImageHandler(db))
 			r.Patch("/artist/{id}/aliases/primary", handlers.SetPrimaryArtistAliasHandler(db))

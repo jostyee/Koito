@@ -27,6 +27,7 @@ type MusicBrainzClient struct {
 
 type MusicBrainzCaller interface {
 	GetArtistPrimaryAliases(ctx context.Context, id uuid.UUID) ([]string, error)
+	GetArtistInfo(ctx context.Context, id uuid.UUID) (*MusicBrainzArtistInfo, error)
 	GetReleaseTitles(ctx context.Context, RGID uuid.UUID) ([]string, error)
 	GetTrack(ctx context.Context, id uuid.UUID) (*MusicBrainzTrack, error)
 	GetReleaseGroup(ctx context.Context, id uuid.UUID) (*MusicBrainzReleaseGroup, error)
@@ -82,8 +83,10 @@ func (c *MusicBrainzClient) queue(ctx context.Context, req *http.Request) ([]byt
 			done <- queue.RequestResult{Err: err}
 			return
 		} else if resp.StatusCode >= 300 || resp.StatusCode < 200 {
+			resp.Body.Close()
 			err = fmt.Errorf("received non-ok status from MusicBrainz: %s", resp.Status)
 			done <- queue.RequestResult{Body: nil, Err: err}
+			return
 		}
 		defer resp.Body.Close()
 

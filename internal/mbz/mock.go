@@ -70,6 +70,18 @@ func (m *MbzMockCaller) GetArtistPrimaryAliases(ctx context.Context, id uuid.UUI
 	return ss, nil
 }
 
+func (m *MbzMockCaller) GetArtistInfo(ctx context.Context, id uuid.UUID) (*MusicBrainzArtistInfo, error) {
+	artist, exists := m.Artists[id]
+	if !exists {
+		return nil, fmt.Errorf("artist with ID %s not found", id)
+	}
+	return &MusicBrainzArtistInfo{
+		Type:   artist.Type,
+		Gender: artist.Gender,
+		Area:   artist.Area.Name,
+	}, nil
+}
+
 func (m *MbzMockCaller) Shutdown() {}
 
 type MbzErrorCaller struct{}
@@ -92,6 +104,10 @@ func (m *MbzErrorCaller) GetTrack(ctx context.Context, id uuid.UUID) (*MusicBrai
 
 func (m *MbzErrorCaller) GetArtistPrimaryAliases(ctx context.Context, id uuid.UUID) ([]string, error) {
 	return nil, fmt.Errorf("error: GetArtistPrimaryAliases not implemented")
+}
+
+func (m *MbzErrorCaller) GetArtistInfo(ctx context.Context, id uuid.UUID) (*MusicBrainzArtistInfo, error) {
+	return nil, fmt.Errorf("error: GetArtistInfo not implemented")
 }
 
 func (m *MbzErrorCaller) Shutdown() {}

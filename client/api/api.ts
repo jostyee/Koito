@@ -142,6 +142,29 @@ function getCfg(): Promise<Config> {
   return fetch(`/apis/web/v1/config`).then((r) => r.json() as Promise<Config>);
 }
 
+async function getArtistInfo(artistId: number): Promise<ArtistInfo | null> {
+  const res = await fetch(`/apis/web/v1/artist/${artistId}/info`);
+  if (res.status === 204) {
+    return null;
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || "Failed to load artist info");
+  }
+  return res.json() as Promise<ArtistInfo>;
+}
+
+async function refreshArtistInfo(artistId: number): Promise<ArtistInfo> {
+  const res = await fetch(`/apis/web/v1/artist/${artistId}/info/refresh`, {
+    method: "POST",
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || "Failed to refresh artist info");
+  }
+  return res.json() as Promise<ArtistInfo>;
+}
+
 function submitListen(id: string, ts: Date): Promise<Response> {
   const ms = new Date(ts).getTime();
   const unix = Math.floor(ms / 1000);
@@ -315,6 +338,8 @@ export {
   getExport,
   submitListen,
   getRewindStats,
+  getArtistInfo,
+  refreshArtistInfo,
 };
 type ImageList = {
   xs: string;
@@ -352,6 +377,24 @@ type Artist = {
   first_listen: number;
   is_primary: boolean;
   all_time_rank: number;
+};
+type ArtistInfo = {
+  artist_id: number;
+  musicbrainz_id?: string;
+  type?: string;
+  gender?: string;
+  disambiguation?: string;
+  area?: string;
+  begin_area?: string;
+  life_span_begin?: string;
+  life_span_end?: string;
+  life_span_ended: boolean;
+  genres: string[];
+  annotation?: string;
+  bio?: string;
+  bio_url?: string;
+  official_url?: string;
+  fetched_at: number;
 };
 type Album = {
   id: number;
@@ -469,6 +512,7 @@ export type {
   getInterestArgs,
   Track,
   Artist,
+  ArtistInfo,
   Album,
   Listen,
   SearchResponse,
