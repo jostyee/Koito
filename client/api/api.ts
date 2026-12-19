@@ -165,6 +165,29 @@ async function refreshArtistInfo(artistId: number): Promise<ArtistInfo> {
   return res.json() as Promise<ArtistInfo>;
 }
 
+async function getAlbumInfo(albumId: number): Promise<AlbumInfo | null> {
+  const res = await fetch(`/apis/web/v1/album/${albumId}/info`);
+  if (res.status === 204) {
+    return null;
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || "Failed to load album info");
+  }
+  return res.json() as Promise<AlbumInfo>;
+}
+
+async function refreshAlbumInfo(albumId: number): Promise<AlbumInfo> {
+  const res = await fetch(`/apis/web/v1/album/${albumId}/info/refresh`, {
+    method: "POST",
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || "Failed to refresh album info");
+  }
+  return res.json() as Promise<AlbumInfo>;
+}
+
 function submitListen(id: string, ts: Date): Promise<Response> {
   const ms = new Date(ts).getTime();
   const unix = Math.floor(ms / 1000);
@@ -340,6 +363,8 @@ export {
   getRewindStats,
   getArtistInfo,
   refreshArtistInfo,
+  getAlbumInfo,
+  refreshAlbumInfo,
 };
 type ImageList = {
   xs: string;
@@ -407,6 +432,27 @@ type Album = {
   time_listened: number;
   first_listen: number;
   all_time_rank: number;
+};
+type AlbumInfo = {
+  album_id: number;
+  musicbrainz_id?: string;
+  release_group_id?: string;
+  primary_type?: string;
+  secondary_types: string[];
+  first_release_date?: string;
+  release_date?: string;
+  country?: string;
+  status?: string;
+  label?: string;
+  catalog_number?: string;
+  barcode?: string;
+  disambiguation?: string;
+  genres: string[];
+  annotation?: string;
+  bio?: string;
+  bio_url?: string;
+  official_url?: string;
+  fetched_at: number;
 };
 type Alias = {
   id: number;
@@ -514,6 +560,7 @@ export type {
   Artist,
   ArtistInfo,
   Album,
+  AlbumInfo,
   Listen,
   SearchResponse,
   PaginatedResponse,

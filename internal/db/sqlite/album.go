@@ -3,10 +3,12 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/db"
@@ -618,4 +620,130 @@ func (s *Sqlite) CountNewAlbums(ctx context.Context, timeframe db.Timeframe) (in
 		)`,
 		t1.Unix(), t2.Unix()).Scan(&count)
 	return count, err
+}
+
+func (s *Sqlite) GetAlbumInfo(ctx context.Context, albumID int32) (*models.AlbumInfo, error) {
+	if albumID == 0 {
+		return nil, errors.New("GetAlbumInfo: album id must be specified")
+	}
+
+	var info models.AlbumInfo
+	var mbzIDStr, secondaryTypesJSON, genresJSON string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT album_id, musicbrainz_id, release_group_id, primary_type, secondary_types,
+		       first_release_date, release_date, country, status, label, catalog_number,
+		       barcode, disambiguation, genres, annotation, bio, bio_url, official_url, fetched_at
+		FROM album_mbz_info
+		WHERE album_id = ?`,
+		albumID,
+	).Scan(
+		&info.AlbumID,
+		&mbzIDStr,
+		&info.ReleaseGroupID,
+		&info.PrimaryType,
+		&secondaryTypesJSON,
+		&info.FirstReleaseDate,
+		&info.ReleaseDate,
+		&info.Country,
+		&info.Status,
+		&info.Label,
+		&info.CatalogNumber,
+		&info.Barcode,
+		&info.Disambiguation,
+		&genresJSON,
+		&info.Annotation,
+		&info.Bio,
+		&info.BioURL,
+		&info.OfficialURL,
+		&info.FetchedAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("GetAlbumInfo: %w", db.ErrNotFound)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("GetAlbumInfo: %w", err)
+	}
+
+	if parsed, err := uuid.Parse(mbzIDStr); err == nil {
+		info.MbzID = &parsed
+	}
+	if secondaryTypesJSON != "" {
+		_ = json.Unmarshal([]byte(secondaryTypesJSON), &info.SecondaryTypes)
+	}
+	if info.SecondaryTypes == nil {
+		info.SecondaryTypes = []string{}
+	}
+	if genresJSON != "" {
+		_ = json.Unmarshal([]byte(genresJSON), &info.Genres)
+	}
+	if info.Genres == nil {
+		info.Genres = []string{}
+	}
+	return &info, nil
+}
+
+func (s *Sqlite) SaveAlbumInfo(ctx context.Context, info *models.AlbumInfo) error {
+	if info == nil || info.AlbumID == 0 {
+		return errors.New("SaveAlbumInfo: album id must be specified")
+	}
+	var mbzIDStr string
+	if info.MbzID != nil && *info.MbzID != uuid.Nil {
+		mbzIDStr = info.MbzID.String()
+	}
+	secondaryTypes := info.SecondaryTypes
+	if secondaryTypes == nil {
+		secondaryTypes = []string{}
+	}
+	secondaryTypesBytes, err := json.Marshal(secondaryTypes)
+	if err != nil {
+		return fmt.Errorf("SaveAlbumInfo: marshal secondary_types: %w", err)
+	}
+	genres := info.Genres
+	if genres == nil {
+		genres = []string{}
+	}
+	genresBytes, err := json.Marshal(genres)
+	if err != nil {
+		return fmt.Errorf("SaveAlbumInfo: marshal genres: %w", err)
+	}
+	fetchedAt := info.FetchedAt
+	if fetchedAt == 0 {
+		fetchedAt = time.Now().Unix()
+		info.FetchedAt = fetchedAt
+	}
+
+	_, err = s.db.ExecContext(ctx, `
+		INSERT INTO album_mbz_info (
+			album_id, musicbrainz_id, release_group_id, primary_type, secondary_types,
+			first_release_date, release_date, country, status, label, catalog_number,
+			barcode, disambiguation, genres, annotation, bio, bio_url, official_url, fetched_at
+		) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+		ON CONFLICT(album_id) DO UPDATE SET
+			musicbrainz_id     = excluded.musicbrainz_id,
+			release_group_id   = excluded.release_group_id,
+			primary_type       = excluded.primary_type,
+			secondary_types    = excluded.secondary_types,
+			first_release_date = excluded.first_release_date,
+			release_date       = excluded.release_date,
+			country            = excluded.country,
+			status             = excluded.status,
+			label              = excluded.label,
+			catalog_number     = excluded.catalog_number,
+			barcode            = excluded.barcode,
+			disambiguation     = excluded.disambiguation,
+			genres             = excluded.genres,
+			annotation         = excluded.annotation,
+			bio                = excluded.bio,
+			bio_url            = excluded.bio_url,
+			official_url       = excluded.official_url,
+			fetched_at         = excluded.fetched_at`,
+		info.AlbumID, mbzIDStr, info.ReleaseGroupID, info.PrimaryType, string(secondaryTypesBytes),
+		info.FirstReleaseDate, info.ReleaseDate, info.Country, info.Status, info.Label, info.CatalogNumber,
+		info.Barcode, info.Disambiguation, string(genresBytes), info.Annotation, info.Bio, info.BioURL,
+		info.OfficialURL, fetchedAt,
+	)
+	if err != nil {
+		return fmt.Errorf("SaveAlbumInfo: %w", err)
+	}
+	return nil
 }

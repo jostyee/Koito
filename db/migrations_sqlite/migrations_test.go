@@ -19,8 +19,10 @@ func TestMigrationsUp(t *testing.T) {
 	require.NoError(t, goose.SetDialect("sqlite3"))
 	require.NoError(t, goose.Up(db, "."))
 
-	var name string
-	err = db.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name='artist_mbz_info'`).Scan(&name)
-	require.NoError(t, err)
-	require.Equal(t, "artist_mbz_info", name)
+	for _, tbl := range []string{"artist_mbz_info", "album_mbz_info"} {
+		var name string
+		err = db.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name=?`, tbl).Scan(&name)
+		require.NoError(t, err)
+		require.Equal(t, tbl, name)
+	}
 }

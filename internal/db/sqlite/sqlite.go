@@ -47,6 +47,11 @@ func New() (*Sqlite, error) {
 		return nil, fmt.Errorf("sqlite.New: ensure artist_mbz_info: %w", err)
 	}
 
+	if err := ensureAlbumInfoTable(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("sqlite.New: ensure album_mbz_info: %w", err)
+	}
+
 	return &Sqlite{db: db}, nil
 }
 
@@ -71,6 +76,34 @@ CREATE TABLE IF NOT EXISTS artist_mbz_info (
     bio_url         TEXT NOT NULL DEFAULT '',
     official_url    TEXT NOT NULL DEFAULT '',
     fetched_at      INTEGER NOT NULL
+);`)
+	return err
+}
+
+// ensureAlbumInfoTable guarantees album_mbz_info exists even if goose_db_version
+// already had a version >= 4 (e.g. carried over from an older migration history).
+func ensureAlbumInfoTable(db *sql.DB) error {
+	_, err := db.Exec(`
+CREATE TABLE IF NOT EXISTS album_mbz_info (
+    album_id           INTEGER PRIMARY KEY REFERENCES releases(id) ON DELETE CASCADE,
+    musicbrainz_id     TEXT NOT NULL,
+    release_group_id   TEXT NOT NULL DEFAULT '',
+    primary_type       TEXT NOT NULL DEFAULT '',
+    secondary_types    TEXT NOT NULL DEFAULT '[]',
+    first_release_date TEXT NOT NULL DEFAULT '',
+    release_date       TEXT NOT NULL DEFAULT '',
+    country            TEXT NOT NULL DEFAULT '',
+    status             TEXT NOT NULL DEFAULT '',
+    label              TEXT NOT NULL DEFAULT '',
+    catalog_number     TEXT NOT NULL DEFAULT '',
+    barcode            TEXT NOT NULL DEFAULT '',
+    disambiguation     TEXT NOT NULL DEFAULT '',
+    genres             TEXT NOT NULL DEFAULT '[]',
+    annotation         TEXT NOT NULL DEFAULT '',
+    bio                TEXT NOT NULL DEFAULT '',
+    bio_url            TEXT NOT NULL DEFAULT '',
+    official_url       TEXT NOT NULL DEFAULT '',
+    fetched_at         INTEGER NOT NULL
 );`)
 	return err
 }

@@ -82,6 +82,20 @@ func (m *MbzMockCaller) GetArtistInfo(ctx context.Context, id uuid.UUID) (*Music
 	}, nil
 }
 
+func (m *MbzMockCaller) GetAlbumInfo(ctx context.Context, id uuid.UUID) (*MusicBrainzAlbumInfo, error) {
+	if release, exists := m.Releases[id]; exists {
+		return &MusicBrainzAlbumInfo{
+			Status: release.Status,
+		}, nil
+	}
+	if rg, exists := m.ReleaseGroups[id]; exists {
+		return &MusicBrainzAlbumInfo{
+			PrimaryType: rg.Type,
+		}, nil
+	}
+	return nil, fmt.Errorf("album with ID %s not found", id)
+}
+
 func (m *MbzMockCaller) Shutdown() {}
 
 type MbzErrorCaller struct{}
@@ -108,6 +122,10 @@ func (m *MbzErrorCaller) GetArtistPrimaryAliases(ctx context.Context, id uuid.UU
 
 func (m *MbzErrorCaller) GetArtistInfo(ctx context.Context, id uuid.UUID) (*MusicBrainzArtistInfo, error) {
 	return nil, fmt.Errorf("error: GetArtistInfo not implemented")
+}
+
+func (m *MbzErrorCaller) GetAlbumInfo(ctx context.Context, id uuid.UUID) (*MusicBrainzAlbumInfo, error) {
+	return nil, fmt.Errorf("error: GetAlbumInfo not implemented")
 }
 
 func (m *MbzErrorCaller) Shutdown() {}
